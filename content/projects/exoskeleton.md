@@ -2,7 +2,7 @@
 title: "Lower-Limb Pediatric Exoskeleton: Shirley Ryan AbilityLab"
 date: 2026-05-28
 math: true
-summary: "Assistive pediatric exoskeleton research for gait rehabilitation in collaboration with Shirley Ryan AbilityLab."
+summary: "Assistive pediatric exoskeleton research for gait rehabilitation for children with celebral palsy"
 tags: ["Exoskeleton", "Rehabilitation", "Control", "ROS 2", "Python", "Mechanical Design", "Biomechanics"]
 weight: 1
 cover:
@@ -14,96 +14,135 @@ cover:
 
 ## Project Overview
 
-This project is part of ongoing assistive robotics research in developing a lower-limb pediatric exoskeleton for children with cerebral palsy. 
+<video width="100%" autoplay loop muted playsinline controls>
+    <source src="/videos/exo_walking_demo.mp4" type="video/mp4">
+    Your browser does not support the video tag.
+</video>
+
+A lower-limb pediatric exoskeleton for children with cerebral palsy. My main focus: a **gait-phase controller** that detects where the wearer is in the stride and applies hip torque at the right moment.
 
 **My contributions:**
 
-  **(1) feedforward motor control** to reduce resistive drag from back-EMF and rotor inertia 
+  **(1) Gait-phase controller**: phase estimation, torque map, safety layer, treadmill tests
 
-  **(2) mechanical design** of the hip joint assembly to accommodate pediatric anatomy and natural gait kinematics.
+  **(2) Simulation**: a virtual bench that runs the controller on recorded human walking
 
-**Hardware:** CubeMars QDD BLDC motor · Novanta Everest CORE servo drive
+  **(3) Feedforward motor control**: cancels back-EMF and rotor-inertia drag
+
+  **(4) Mechanical design**: modular, adjustable hip joint for pediatric anatomy
 
 ---
 
-## Control Architecture
+## Gait-Phase Estimation Controller
 
-The exoskeleton runs a layered software stack bridging high-level control logic down to the Novanta Everest servo drive.
+### Goal
 
-A **Python controller library** — including force-feedback, oscillatory, and state-machine walking modes — computes desired torque commands. **ROS 2** carries these commands as messages between nodes. From there, commands travel down through a robot model layer (which converts degrees to encoder ticks) and a hardware abstraction layer over SPI to reach the drive.
+Detect where the wearer is in the gait cycle from the hip angle, then apply the hip torque a healthy hip produces at that point, predicted from the Reznick et al. 2021 walking data.
 
-The **Novanta Everest CORE** handles low-level closed-loop control. Internally it runs a cascaded PID pipeline: position → velocity → torque → current → voltage. A state machine safety check gates all setpoints before they reach the MUX and setpoint manager, which supports linear, trapezoidal, S-curve, and PVT motion profiles.
+### How It Works
 
-Communication between the ROS 2 host and the microcontroller uses UDP sockets. TCP is used separately for tuning and calibration commands.
+1. **Phase estimation**: thigh angle is plotted against its integral, which traces a circle each stride. The angle around that circle is the gait phase (Quintero et al. 2017):
+
+$$
+\phi = \operatorname{atan2}\left(\int (\theta - \bar\theta)\,dt,\; \theta - \bar\theta\right)
+$$
+
+2. **Torque map**: phase → normal human hip torque (fit to Reznick et al. 2021), scaled to a set peak.
+3. **Safety**: torque cap, rate limit, joint stops, sensor-jump check.
+4. **Motor board**: custom MicroPython controller.
+
+Steps 1–3 run in a **ROS 2** node, sending commands to the boards over Wi-Fi at ~50 Hz.
+
+---
+
+## Walking Test
+
+Treadmill walking, right hip, assist off → on → off, torque capped at **0.5 Nm** for safety.
+
+<img src="/images/exo_phase_timing.png" alt="Gait-phase controller walking results">
+
+- **(A)** Phase resets every stride, and torque repeats at the same point each stride.
+- **(B)** Applied torque lands within **~15 ms** of the human torque pattern.
+- **(C)** Assist adds **+0.23 J per stride**, turning the motor from drag of around −0.20 J to slight help, resulting in +0.03 J.
+
+The 0.5 Nm cap is <1% of hip torque in walking, so this test checks **timing**, not benefit.
+
+---
+
+## Simulation: Virtual Bench
+
+<video width="100%" autoplay loop muted playsinline controls>
+    <source src="/videos/exo_virtual_bench.mp4" type="video/mp4">
+    Your browser does not support the video tag.
+</video>
+
+Recorded walking from 10 people (Reznick et al. 2021) is fed through the **actual controller code** with a 70 ms motor delay. Exo torque is subtracted from each person's hip torque to see what the muscles still have to do.
+
+| Setting | Hip muscle positive work vs no exo |
+|---|---|
+| Exo worn, motor off | +1.8% |
+| 0.5 Nm (walking-test setting) | +0.9% |
+| 1 Nm | ≈ 0 |
+| 2 Nm (design max) | **−1.9%** (10/10 people) |
+| 2 Nm, wrong timing | +5.5% |
+
+The exo arm's own weight costs effort with about 1 Nm is needed to break even. Wrong timing mode intentionally reads the torque map half a stride late resulting in same torque but wrong moment. It makes things worse, so the benefit comes from timing.
+
+Limitation: assumes the wearer walks the same with the exo on.
+
+### Future Work: RL Simulation of the Wearer
+
+The virtual bench assumes the wearer doesn't adapt. To capture adaptation, I started simulating walking with reinforcement learning (PPO imitation of human walking):
+
+- **MyoAssist (MyoSuite 22-muscle model, with and without the exo):** muscle models suit cerebral palsy, where spasticity drives metabolic cost. Problems: muscles fired at the wrong times (tibialis anterior and iliopsoas pinned at 100%), and a higher effort penalty didn't fix it. My current question is simpler (does the torque assist or hinder?), so I moved to a torque-driven sim.
+- **LocoMuJoCo (torque-driven skeleton, JAX):** answers the torque question directly. 4 training variants; stable walking, but hip torque matched human data only at the cost of foot forces.
+
+**Next steps:**
+1. Improve the model where it fails (hip joint limits, foot contact) and train longer, checking hip torque and ground forces against measured data.
+2. Add the exo to the simulated wearer and let the policy adapt to it.
+3. Use that loop to tune the torque size and timing in simulation before testing on people.
 
 ---
 
 ## Back-EMF & Inertia Feedforward
 
-### Problem
-
-At the drive level, the AKE60-8 motor exhibits **Back-EMF drag** and **rotational inertia** that fight the patient's natural leg motion. Both effects are especially problematic in a transparent control, where the goal is to make the device feel as if it isn't there.
-
-### Approach
-
-A feedforward term is injected at the torque junction every control tick, computed from the drive's real-time velocity and acceleration feedback:
+On the earlier Novanta Everest drive setup, the motor's **back-EMF** and **rotor inertia** resisted the leg. A feedforward term cancels both each control tick:
 
 $$
-\tau_{feedforward} = (K_{back-emf} \cdot \omega) + (K_{accel} \cdot \alpha) \\[6pt]
-\tau_{commanded} = \tau_{desired} + \tau_{feedforward}
+\tau_{commanded} = \tau_{desired} + K_{back\text{-}emf}\,\omega + K_{accel}\,\alpha
 $$
 
-
-
-
-### Experimental Results
-
-Three phases were tested:
-
-- **Phase 1** — No feedforward (baseline)
-- **Phase 2** — Back-EMF feedforward only
-- **Phase 3** — Back-EMF + acceleration feedforward
-
-**Test 1: Manual rotation (transparency mode)**
-
-With position/velocity gains zeroed and FF off, rotating the shaft by hand produces back-EMF braking current. Adding the feedforward term cancels the induced current, making the joint feel free to rotate.
+**Test 1: hand rotation (transparent mode)**: back-EMF feedforward halved the braking current.
 
 <img src="/images/phaseII.png" alt="Phase 2: Back-EMF feedforward only">
 
-- Velocity–current slope: **−0.0066 → −0.0031 A/(deg/s)** (Phase 1 → Phase 2)
+- Velocity–current slope: **−0.0066 → −0.0031 A/(deg/s)**
 
-**Test 2: Sinusoidal position trajectory**
-
-With position and velocity feedback active, a sinusoidal trajectory was commanded. The feedforward reduces the current the drive must supply to sustain the commanded motion.
+**Test 2: sinusoidal trajectory**: adding inertia feedforward cut current further.
 
 <img src="/images/phaseIII.png" alt="Phase 3: Back-EMF + acceleration feedforward">
 
-- Velocity–current slope reduction: **16.3%** (0.0053 → 0.0045 A/(deg/s))
-- Acceleration–current slope reduction: **14.0%** (0.00046 → 0.00040 A/(deg/s²))
-
-
-Across both tests, mean current draw decreased monotonically from Phase 1 → Phase 2 → Phase 3, confirming that back-EMF and inertia compensation together reduce the resistive load felt by the patient.
+- Velocity–current slope: **−16.3%** · Acceleration–current slope: **−14.0%**
 
 ---
 
 ## Mechanical Design
 
-The hip joint assembly was designed from scratch around four pediatric-specific requirements:
+Hip joint designed for pediatric use:
 
-- **Low inertia** — minimizing distal mass to reduce metabolic cost and improve transparency
-- **Hip abduction/adduction freedom** — ±30° range of motion to accommodate natural pediatric gait
-- **Discrete link length adjustment** — quick-change slot mechanism to fit different leg lengths without tools
-- **Self-aligning mechanism** — passive compliance to prevent kinematic misalignment between the robot joint axis and the patient's anatomical hip axis
+- **Low inertia**: less mass on the leg
+- **Hip ab/adduction**: ±30°, via a torsional spring that returns to neutral, with a 30° hard stop
+- **Adjustable link length**: indexed slots, no tools needed
+- **Self-aligning**: passive compliance keeps the robot joint aligned with the hip
 
-### Key Design Features
+---
 
-**90° Torsional Spring (Hip Ab/Ad Joint)**
-A torsional spring allows the lateral linkage to passively follow the patient's hip during abduction and adduction while returning to neutral alignment when unloaded. A **30° hard stop** limits maximum abduction to protect the joint and the patient.
+## References
 
-**Discrete Link Length Adjustment**
-A slotted bracket with indexed hole positions enables rapid length adjustment across the femoral link. This allows the exoskeleton to be reconfigured between patients without requiring custom hardware.
+- Quintero, Lambert, Villarreal & Gregg, "Real-Time Continuous Gait Phase and Speed Estimation from a Single Sensor," *IEEE CCTA*, 2017.
+- Reznick et al., "Lower-limb kinematics and kinetics during continuously varying human locomotion," *Scientific Data*, 2021.
 
-**Tech Stack:** SolidWorks · Python · ROS 2 · Novanta Everest SDK · CubeMars AKE60-8
+**Tech Stack:** SolidWorks · Python · ROS 2 · MicroPython · Novanta Everest SDK · CubeMars AKE60-8 · JAX · MuJoCo
 
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" crossorigin="anonymous">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js" crossorigin="anonymous"></script>
