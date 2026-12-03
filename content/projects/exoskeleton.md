@@ -41,7 +41,7 @@ Detect where the wearer is in the gait cycle from the hip angle, then apply the 
 
 ### How It Works
 
-1. **Phase estimation**: thigh angle is plotted against its integral, which traces a circle each stride. The angle around that circle is the gait phase (Quintero et al. 2017):
+1. **Phase estimation**: thigh angle is plotted against its integral, which traces a circle each stride. The angle around that circle is the gait phase (Villarreal & Gregg 2016; Quintero et al. 2018):
 
 $$
 \phi = \operatorname{atan2}\left(\int (\theta - \bar\theta)\,dt,\; \theta - \bar\theta\right)
@@ -95,7 +95,7 @@ Limitation: assumes the wearer walks the same with the exo on.
 The virtual bench assumes the wearer doesn't adapt. To capture adaptation, I started simulating walking with reinforcement learning (PPO imitation of human walking):
 
 - **MyoAssist (MyoSuite 22-muscle model, with and without the exo):** muscle models suit cerebral palsy, where spasticity drives metabolic cost. Problems: muscles fired at the wrong times (tibialis anterior and iliopsoas pinned at 100%), and a higher effort penalty didn't fix it. My current question is simpler (does the torque assist or hinder?), so I moved to a torque-driven sim.
-- **LocoMuJoCo (torque-driven skeleton, JAX):** answers the torque question directly. 4 training variants; stable walking, but hip torque matched human data only at the cost of foot forces.
+- **LocoMuJoCo (torque-driven skeleton, JAX):** answers the torque question directly. 4 training variants; stable walking, but it matched human hip torque only by walking unrealistically (wrong foot forces).
 
 **Next steps:**
 1. Improve the model where it fails (hip joint limits, foot contact) and train longer, checking hip torque and ground forces against measured data.
@@ -139,7 +139,8 @@ Hip joint designed for pediatric use:
 
 ## References
 
-- Quintero, Lambert, Villarreal & Gregg, "Real-Time Continuous Gait Phase and Speed Estimation from a Single Sensor," *IEEE CCTA*, 2017.
+- Villarreal & Gregg, "Unified phase variables of relative degree two for human locomotion," *IEEE EMBC*, 2016.
+- Quintero, Villarreal, Lambert, Kapp & Gregg, "Continuous-Phase Control of a Powered Knee-Ankle Prosthesis: Amputee Experiments Across Speeds and Inclines," *IEEE Transactions on Robotics*, 2018.
 - Reznick et al., "Lower-limb kinematics and kinetics during continuously varying human locomotion," *Scientific Data*, 2021.
 
 **Tech Stack:** SolidWorks · Python · ROS 2 · MicroPython · Novanta Everest SDK · CubeMars AKE60-8 · JAX · MuJoCo

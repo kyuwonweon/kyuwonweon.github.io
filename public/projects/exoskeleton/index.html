@@ -185,7 +185,7 @@
 <p>Detect where the wearer is in the gait cycle from the hip angle, then apply the hip torque a healthy hip produces at that point, predicted from the Reznick et al. 2021 walking data.</p>
 <h3 id="how-it-works">How It Works<a hidden class="anchor" aria-hidden="true" href="#how-it-works">#</a></h3>
 <ol>
-<li><strong>Phase estimation</strong>: thigh angle is plotted against its integral, which traces a circle each stride. The angle around that circle is the gait phase (Quintero et al. 2017):</li>
+<li><strong>Phase estimation</strong>: thigh angle is plotted against its integral, which traces a circle each stride. The angle around that circle is the gait phase (Villarreal &amp; Gregg 2016; Quintero et al. 2018):</li>
 </ol>
 $$
 \phi = \operatorname{atan2}\left(\int (\theta - \bar\theta)\,dt,\; \theta - \bar\theta\right)
@@ -248,7 +248,7 @@ $$<ol start="2">
 <p>The virtual bench assumes the wearer doesn&rsquo;t adapt. To capture adaptation, I started simulating walking with reinforcement learning (PPO imitation of human walking):</p>
 <ul>
 <li><strong>MyoAssist (MyoSuite 22-muscle model, with and without the exo):</strong> muscle models suit cerebral palsy, where spasticity drives metabolic cost. Problems: muscles fired at the wrong times (tibialis anterior and iliopsoas pinned at 100%), and a higher effort penalty didn&rsquo;t fix it. My current question is simpler (does the torque assist or hinder?), so I moved to a torque-driven sim.</li>
-<li><strong>LocoMuJoCo (torque-driven skeleton, JAX):</strong> answers the torque question directly. 4 training variants; stable walking, but hip torque matched human data only at the cost of foot forces.</li>
+<li><strong>LocoMuJoCo (torque-driven skeleton, JAX):</strong> answers the torque question directly. 4 training variants; stable walking, but it matched human hip torque only by walking unrealistically (wrong foot forces).</li>
 </ul>
 <p><strong>Next steps:</strong></p>
 <ol>
@@ -283,7 +283,8 @@ $$<p><strong>Test 1: hand rotation (transparent mode)</strong>: back-EMF feedfor
 <hr>
 <h2 id="references">References<a hidden class="anchor" aria-hidden="true" href="#references">#</a></h2>
 <ul>
-<li>Quintero, Lambert, Villarreal &amp; Gregg, &ldquo;Real-Time Continuous Gait Phase and Speed Estimation from a Single Sensor,&rdquo; <em>IEEE CCTA</em>, 2017.</li>
+<li>Villarreal &amp; Gregg, &ldquo;Unified phase variables of relative degree two for human locomotion,&rdquo; <em>IEEE EMBC</em>, 2016.</li>
+<li>Quintero, Villarreal, Lambert, Kapp &amp; Gregg, &ldquo;Continuous-Phase Control of a Powered Knee-Ankle Prosthesis: Amputee Experiments Across Speeds and Inclines,&rdquo; <em>IEEE Transactions on Robotics</em>, 2018.</li>
 <li>Reznick et al., &ldquo;Lower-limb kinematics and kinetics during continuously varying human locomotion,&rdquo; <em>Scientific Data</em>, 2021.</li>
 </ul>
 <p><strong>Tech Stack:</strong> SolidWorks · Python · ROS 2 · MicroPython · Novanta Everest SDK · CubeMars AKE60-8 · JAX · MuJoCo</p>
