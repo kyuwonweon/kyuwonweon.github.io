@@ -132,6 +132,33 @@ Hip joint designed for pediatric use:
 
 - **Low inertia**: less mass on the leg
 - **Hip ab/adduction**: ±30°, via a torsional spring that returns to neutral, with a 30° hard stop
+
+<div style="display: flex; gap: 12px; flex-wrap: wrap; margin: 1em 0;">
+  <figure style="flex: 1 1 220px; margin: 0;">
+    <video width="100%" autoplay loop muted playsinline controls>
+      <source src="/videos/torsion_spring_preliminary.mp4" type="video/mp4">
+      Your browser does not support the video tag.
+    </video>
+    <figcaption style="text-align: center;">Preliminary design</figcaption>
+  </figure>
+  <figure style="flex: 1 1 220px; margin: 0;">
+    <video width="100%" autoplay loop muted playsinline controls>
+      <source src="/videos/torsion_spring_3dprinted.mp4" type="video/mp4">
+      Your browser does not support the video tag.
+    </video>
+    <figcaption style="text-align: center;">3D-printed torsion spring</figcaption>
+  </figure>
+  <figure style="flex: 1 1 220px; margin: 0;">
+    <video width="100%" autoplay loop muted playsinline controls>
+      <source src="/videos/torsion_spring_prototype.mp4" type="video/mp4">
+      Your browser does not support the video tag.
+    </video>
+    <figcaption style="text-align: center;">Torsional ab/adduction joint prototype</figcaption>
+  </figure>
+</div>
+
+The spring rotates in its winding direction during both abduction and adduction, so it is never loaded against its wind.
+
 - **Adjustable link length**: indexed slots, no tools needed
 - **Self-aligning**: passive compliance keeps the robot joint aligned with the hip
 
