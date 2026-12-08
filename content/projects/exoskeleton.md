@@ -19,13 +19,15 @@ cover:
     Your browser does not support the video tag.
 </video>
 
+[![View Code on GitHub](https://img.shields.io/badge/View%20Code-GitHub-181717?style=for-the-badge&logo=github)](https://github.com/kyuwonweon/pediatric-exoskeleton)
+
 A lower-limb pediatric exoskeleton for children with cerebral palsy. My main focus: a **gait-phase controller** that detects where the wearer is in the stride and applies hip torque at the right moment.
 
 **My contributions:**
 
   **(1) Gait-phase controller**: phase estimation, torque map, safety layer, treadmill tests
 
-  **(2) Simulation**: a virtual bench that runs the controller on recorded human walking
+  **(2) Simulation**: a virtual bench on recorded human walking, and an RL-trained simulated wearer that walks with the controller in the loop
 
   **(3) Feedforward motor control**: cancels back-EMF and rotor-inertia drag
 
@@ -90,17 +92,44 @@ The exo arm's own weight costs effort with about 1 Nm is needed to break even. W
 
 Limitation: assumes the wearer walks the same with the exo on.
 
-### Future Work: RL Simulation of the Wearer
+---
 
-The virtual bench assumes the wearer doesn't adapt. To capture adaptation, I started simulating walking with reinforcement learning (PPO imitation of human walking):
+## Simulation: RL-Trained Wearer
 
-- **MyoAssist (MyoSuite 22-muscle model, with and without the exo):** muscle models suit cerebral palsy, where spasticity drives metabolic cost. Problems: muscles fired at the wrong times (tibialis anterior and iliopsoas pinned at 100%), and a higher effort penalty didn't fix it. My current question is simpler (does the torque assist or hinder?), so I moved to a torque-driven sim.
-- **LocoMuJoCo (torque-driven skeleton, JAX):** answers the torque question directly. 4 training variants; stable walking, but it matched human hip torque only by walking unrealistically (wrong foot forces).
+<video width="100%" autoplay loop muted playsinline controls>
+    <source src="/videos/exo_sim_walking.mp4" type="video/mp4">
+    Your browser does not support the video tag.
+</video>
 
-**Next steps:**
-1. Improve the model where it fails (hip joint limits, foot contact) and train longer, checking hip torque and ground forces against measured data.
-2. Add the exo to the simulated wearer and let the policy adapt to it.
-3. Use that loop to tune the torque size and timing in simulation before testing on people.
+Left: no exo. Right: exo at 2 Nm.
+
+
+The virtual bench replays recorded walking, so the controller never affects the walker. To close the loop, I trained a torque-driven skeleton in LocoMuJoCo with PPO to imitate one Reznick et al. 2021 subject, checked its hip, knee and ankle torques and ground forces against that subject's measured data, then attached the exo. The **actual controller code** reads the skeleton's hip angle and its torque is applied as on the bench.
+
+**Does the simulated walker move like a real person?** Its joint torques follow the measured ones (hip r = 0.96, ankle 0.97, knee 0.78).
+
+<img src="/images/exo_sim_vs_reznick.png" alt="Simulated joint torques vs measured human joint torques">
+
+**Does the exo push at the right time?**
+
+<img src="/images/exo_sim_timing_v3.png" alt="Gait phase tracking and assist timing in simulation">
+
+1. The estimated stride progress runs **31 ± 20 ms** ahead of the true one.
+2. The assist follows the hip's push-off torque, peaking **52 ms** after it: the 70 ms motor delay minus the early estimate. With perfect timing the peaks line up, so the gap comes from the delay, not the torque profile.
+
+**How it fits together:**
+
+| | Walking test (real) | Virtual bench | Simulated wearer |
+|---|---|---|---|
+| Wearer | me, treadmill | 10 recorded people | RL skeleton |
+| Controller in the loop | yes | no (replay) | yes |
+| Assist peak vs hip peak | ~15 ms | — | 52 ms late |
+| Exo worn, motor off vs no exo | — | +1.8% | +0.5 / +0.9% (R/L) |
+| 2 Nm vs no exo | — | −1.9% | −1.1 / −0.3% |
+
+The sim's 52 ms uses the 70 ms bench motor delay; the shorter delay seen on the treadmill suggests the real one is smaller. Energy shows the same trend as the bench: carrying the exo costs a little, 2 Nm with correct timing pays it back. Values are hip positive work per stride.
+
+Earlier I tried MyoAssist (22-muscle model), but muscles fired at the wrong times, so I moved to the torque-driven model for this timing question.
 
 ---
 
