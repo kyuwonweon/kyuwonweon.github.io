@@ -15,7 +15,7 @@ cover:
 ## Project Overview
 
 <video width="100%" autoplay loop muted playsinline controls>
-    <source src="/videos/RIGHT LEG WALKING DATA.mp4" type="video/mp4">
+    <source src="/videos/exo_portfolio.mp4" type="video/mp4">
     Your browser does not support the video tag.
 </video>
 
