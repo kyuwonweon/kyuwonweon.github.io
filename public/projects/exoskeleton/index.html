@@ -151,11 +151,9 @@
                 <li>
                     <a href="#walking-test" aria-label="Walking Test">Walking Test</a></li>
                 <li>
-                    <a href="#simulation-virtual-bench" aria-label="Simulation: Virtual Bench">Simulation: Virtual Bench</a><ul>
-                        
+                    <a href="#simulation-virtual-bench" aria-label="Simulation: Virtual Bench">Simulation: Virtual Bench</a></li>
                 <li>
-                    <a href="#future-work-rl-simulation-of-the-wearer" aria-label="Future Work: RL Simulation of the Wearer">Future Work: RL Simulation of the Wearer</a></li></ul>
-                </li>
+                    <a href="#simulation-rl-trained-wearer" aria-label="Simulation: RL-Trained Wearer">Simulation: RL-Trained Wearer</a></li>
                 <li>
                     <a href="#back-emf--inertia-feedforward" aria-label="Back-EMF &amp; Inertia Feedforward">Back-EMF &amp; Inertia Feedforward</a></li>
                 <li>
@@ -170,13 +168,14 @@
 
   <div class="post-content"><h2 id="project-overview">Project Overview<a hidden class="anchor" aria-hidden="true" href="#project-overview">#</a></h2>
 <video width="100%" autoplay loop muted playsinline controls>
-    <source src="/videos/RIGHT LEG WALKING DATA.mp4" type="video/mp4">
+    <source src="/videos/exo_portfolio.mp4" type="video/mp4">
     Your browser does not support the video tag.
 </video>
+<p><a href="https://github.com/kyuwonweon/pediatric-exoskeleton"><img alt="View Code on GitHub" loading="lazy" src="https://img.shields.io/badge/View%20Code-GitHub-181717?style=for-the-badge&logo=github"></a></p>
 <p>A lower-limb pediatric exoskeleton for children with cerebral palsy. My main focus: a <strong>gait-phase controller</strong> that detects where the wearer is in the stride and applies hip torque at the right moment.</p>
 <p><strong>My contributions:</strong></p>
 <p><strong>(1) Gait-phase controller</strong>: phase estimation, torque map, safety layer, treadmill tests</p>
-<p><strong>(2) Simulation</strong>: a virtual bench that runs the controller on recorded human walking</p>
+<p><strong>(2) Simulation</strong>: a virtual bench on recorded human walking, and an RL-trained simulated wearer that walks with the controller in the loop</p>
 <p><strong>(3) Feedforward motor control</strong>: cancels back-EMF and rotor-inertia drag</p>
 <p><strong>(4) Mechanical design</strong>: modular, adjustable hip joint for pediatric anatomy</p>
 <hr>
@@ -244,18 +243,67 @@ $$<ol start="2">
 </table>
 <p>The exo arm&rsquo;s own weight costs effort with about 1 Nm is needed to break even. Wrong timing mode intentionally reads the torque map half a stride late resulting in same torque but wrong moment. It makes things worse, so the benefit comes from timing.</p>
 <p>Limitation: assumes the wearer walks the same with the exo on.</p>
-<h3 id="future-work-rl-simulation-of-the-wearer">Future Work: RL Simulation of the Wearer<a hidden class="anchor" aria-hidden="true" href="#future-work-rl-simulation-of-the-wearer">#</a></h3>
-<p>The virtual bench assumes the wearer doesn&rsquo;t adapt. To capture adaptation, I started simulating walking with reinforcement learning (PPO imitation of human walking):</p>
-<ul>
-<li><strong>MyoAssist (MyoSuite 22-muscle model, with and without the exo):</strong> muscle models suit cerebral palsy, where spasticity drives metabolic cost. Problems: muscles fired at the wrong times (tibialis anterior and iliopsoas pinned at 100%), and a higher effort penalty didn&rsquo;t fix it. My current question is simpler (does the torque assist or hinder?), so I moved to a torque-driven sim.</li>
-<li><strong>LocoMuJoCo (torque-driven skeleton, JAX):</strong> answers the torque question directly. 4 training variants; stable walking, but it matched human hip torque only by walking unrealistically (wrong foot forces).</li>
-</ul>
-<p><strong>Next steps:</strong></p>
+<hr>
+<h2 id="simulation-rl-trained-wearer">Simulation: RL-Trained Wearer<a hidden class="anchor" aria-hidden="true" href="#simulation-rl-trained-wearer">#</a></h2>
+<video width="100%" autoplay loop muted playsinline controls>
+    <source src="/videos/exo_sim_walking.mp4" type="video/mp4">
+    Your browser does not support the video tag.
+</video>
+<p>Left: no exo. Right: exo at 2 Nm.</p>
+<p>The virtual bench replays recorded walking, so the controller never affects the walker. To close the loop, I trained a torque-driven skeleton in LocoMuJoCo with PPO to imitate one Reznick et al. 2021 subject, checked its hip, knee and ankle torques and ground forces against that subject&rsquo;s measured data, then attached the exo. The <strong>actual controller code</strong> reads the skeleton&rsquo;s hip angle and its torque is applied as on the bench.</p>
+<p><strong>Does the simulated walker move like a real person?</strong> Its joint torques follow the measured ones (hip r = 0.96, ankle 0.97, knee 0.78).</p>
+<img src="/images/exo_sim_vs_reznick.png" alt="Simulated joint torques vs measured human joint torques">
+<p><strong>Does the exo push at the right time?</strong></p>
+<img src="/images/exo_sim_timing_v3.png" alt="Gait phase tracking and assist timing in simulation">
 <ol>
-<li>Improve the model where it fails (hip joint limits, foot contact) and train longer, checking hip torque and ground forces against measured data.</li>
-<li>Add the exo to the simulated wearer and let the policy adapt to it.</li>
-<li>Use that loop to tune the torque size and timing in simulation before testing on people.</li>
+<li>The estimated stride progress runs <strong>31 ± 20 ms</strong> ahead of the true one.</li>
+<li>The assist follows the hip&rsquo;s push-off torque, peaking <strong>52 ms</strong> after it: the 70 ms motor delay minus the early estimate. With perfect timing the peaks line up, so the gap comes from the delay, not the torque profile.</li>
 </ol>
+<p><strong>How it fits together:</strong></p>
+<table>
+  <thead>
+      <tr>
+          <th></th>
+          <th>Walking test (real)</th>
+          <th>Virtual bench</th>
+          <th>Simulated wearer</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td>Wearer</td>
+          <td>me, treadmill</td>
+          <td>10 recorded people</td>
+          <td>RL skeleton</td>
+      </tr>
+      <tr>
+          <td>Controller in the loop</td>
+          <td>yes</td>
+          <td>no (replay)</td>
+          <td>yes</td>
+      </tr>
+      <tr>
+          <td>Assist peak vs hip peak</td>
+          <td>~15 ms</td>
+          <td>—</td>
+          <td>52 ms late</td>
+      </tr>
+      <tr>
+          <td>Exo worn, motor off vs no exo</td>
+          <td>—</td>
+          <td>+1.8%</td>
+          <td>+0.5 / +0.9% (R/L)</td>
+      </tr>
+      <tr>
+          <td>2 Nm vs no exo</td>
+          <td>—</td>
+          <td>−1.9%</td>
+          <td>−1.1 / −0.3%</td>
+      </tr>
+  </tbody>
+</table>
+<p>The sim&rsquo;s 52 ms uses the 70 ms bench motor delay; the shorter delay seen on the treadmill suggests the real one is smaller. Energy shows the same trend as the bench: carrying the exo costs a little, 2 Nm with correct timing pays it back. Values are hip positive work per stride.</p>
+<p>Earlier I tried MyoAssist (22-muscle model), but muscles fired at the wrong times, so I moved to the torque-driven model for this timing question.</p>
 <hr>
 <h2 id="back-emf--inertia-feedforward">Back-EMF &amp; Inertia Feedforward<a hidden class="anchor" aria-hidden="true" href="#back-emf--inertia-feedforward">#</a></h2>
 <p>On the earlier Novanta Everest drive setup, the motor&rsquo;s <strong>back-EMF</strong> and <strong>rotor inertia</strong> resisted the leg. A feedforward term cancels both each control tick:</p>
